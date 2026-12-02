@@ -1,0 +1,36 @@
+{
+  "name": "aibot-ts",
+  "version": "1.0.0",
+  "description": "The Discord bot that enhanced by AI",
+  "license": "MIT",
+  "private": true,
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.25.1",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.25.1",
+  "type": "module",
+  "scripts": {
+    "check": "biome check --write --unsafe ./src",
+    "description": "A Discord chat bot with long-term memory and specialist AI agents.",
+    "start": "tsx --env-file=.env src/main.ts",
+    "dev": "tsx watch --env-file=.env src/main.ts",
+    "deploy-commands": "tsx --env-file=.env scripts/deploy-commands.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
+  },
+  "dependencies": {
+    "@openai/agents": "^0.22.0",
+    "discord.js": "^14.28.1",
+    "openai": "^7.65.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
