@@ -1,0 +1,11 @@
+# Database
+data/
+
+# Dependencies
+node_modules/
+
+# Logs
+logs/
+
+# Environment
+.env
