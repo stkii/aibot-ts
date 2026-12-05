@@ -1,0 +1,3 @@
+allowBuilds:
+  # tsx depends on esbuild, whose install script sets up its native binary
+  esbuild: true
