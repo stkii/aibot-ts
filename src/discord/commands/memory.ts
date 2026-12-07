@@ -9,7 +9,7 @@ import {
 
 import type { UserMemories } from '../../features/memory/userMemories';
 import type { SlashCommand } from '../types';
-import { confirm, dateTag, EMBED_COLOR, truncate } from '../ui';
+import { confirm, dateTag, EMBED_COLOR, showPages, truncate } from '../ui';
 
 const PAGE_SIZE = 15;
 /* Discord accepts at most 25 autocomplete choices of up to 100 characters each. */
@@ -19,8 +19,7 @@ const MAX_CHOICE_LENGTH = 100;
 const memoryListData = new SlashCommandBuilder()
   .setName('memory-list')
   .setDescription('ボットがあなたについて覚えていることを表示します')
-  .setContexts(InteractionContextType.Guild)
-  .addIntegerOption((opt) => opt.setName('page').setDescription('ページ番号').setMinValue(1));
+  .setContexts(InteractionContextType.Guild);
 
 const memoryForgetData = new SlashCommandBuilder()
   .setName('memory-forget')
@@ -46,27 +45,24 @@ export const memoryCommandData = [memoryListData, memoryForgetData, memoryForget
 export function createMemoryCommands(memories: UserMemories): SlashCommand[] {
   /** Shows the memories about the invoking user, one page at a time. */
   async function list(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-    const total = memories.count(interaction.guildId, interaction.user.id);
-    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    const page = Math.min(interaction.options.getInteger('page') ?? 1, pages);
-    const items = memories.list(interaction.guildId, interaction.user.id, {
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
+    const { guildId, user } = interaction;
+    await showPages(interaction, {
+      pageSize: PAGE_SIZE,
+      count: () => memories.count(guildId, user.id),
+      render(range) {
+        const items = memories.list(guildId, user.id, range);
+        return new EmbedBuilder()
+          .setColor(EMBED_COLOR)
+          .setTitle('あなたについての記憶')
+          .setDescription(
+            items.length > 0
+              ? items
+                  .map((m) => `\`#${m.id}\` ${truncate(m.content, 200)}（${dateTag(m.updatedAt)}）`)
+                  .join('\n')
+              : 'まだ何も覚えていません。',
+          );
+      },
     });
-
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLOR)
-      .setTitle('あなたについての記憶')
-      .setDescription(
-        items.length > 0
-          ? items
-              .map((m) => `\`#${m.id}\` ${truncate(m.content, 200)}（${dateTag(m.updatedAt)}）`)
-              .join('\n')
-          : 'まだ何も覚えていません。',
-      )
-      .setFooter({ text: `${page} / ${pages} ページ ・ 全${total}件` });
-
-    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 
   /** Deletes one memory about the invoking user. */

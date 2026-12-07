@@ -7,7 +7,7 @@ import {
 
 import type { GuildMemories } from '../../features/memory/guildMemories';
 import type { SlashCommand } from '../types';
-import { confirm, dateTag, EMBED_COLOR, truncate } from '../ui';
+import { confirm, dateTag, EMBED_COLOR, showPages, truncate } from '../ui';
 import { adminCommand } from './adminCommand';
 
 const PAGE_SIZE = 15;
@@ -16,9 +16,10 @@ const MAX_MEMORY_LENGTH = 500;
 const MAX_CHOICES = 25;
 const MAX_CHOICE_LENGTH = 100;
 
-const listData = adminCommand('settings-memory-list', 'サーバーの記憶を一覧表示します')
-  .addUserOption((opt) => opt.setName('user').setDescription('このユーザーについての記憶だけ表示'))
-  .addIntegerOption((opt) => opt.setName('page').setDescription('ページ番号').setMinValue(1));
+const listData = adminCommand(
+  'settings-memory-list',
+  'サーバーの記憶を一覧表示します',
+).addUserOption((opt) => opt.setName('user').setDescription('このユーザーについての記憶だけ表示'));
 
 const addData = adminCommand(
   'settings-memory-add',
@@ -55,31 +56,28 @@ type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
 export function createSettingsMemoryCommands(memories: GuildMemories): SlashCommand[] {
   /** Shows the guild's memories, or those about one user, one page at a time. */
   async function list(interaction: GuildCommandInteraction): Promise<void> {
+    const { guildId } = interaction;
     const user = interaction.options.getUser('user');
-    const total = memories.count(interaction.guildId, user?.id);
-    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    const page = Math.min(interaction.options.getInteger('page') ?? 1, pages);
-    const items = memories.list(interaction.guildId, {
-      aboutUserId: user?.id,
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
+    await showPages(interaction, {
+      pageSize: PAGE_SIZE,
+      count: () => memories.count(guildId, user?.id),
+      render(range) {
+        const items = memories.list(guildId, { aboutUserId: user?.id, ...range });
+        return new EmbedBuilder()
+          .setColor(EMBED_COLOR)
+          .setTitle(user ? `${user.displayName} についての記憶` : 'サーバーの記憶')
+          .setDescription(
+            items.length > 0
+              ? items
+                  .map((m) => {
+                    const about = m.aboutUserId ? `<@${m.aboutUserId}>` : '（全体）';
+                    return `\`#${m.id}\` ${about} ${truncate(m.content, 150)}（${dateTag(m.updatedAt)}）`;
+                  })
+                  .join('\n')
+              : '記憶はありません。',
+          );
+      },
     });
-
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLOR)
-      .setTitle(user ? `${user.displayName} についての記憶` : 'サーバーの記憶')
-      .setDescription(
-        items.length > 0
-          ? items
-              .map((m) => {
-                const about = m.aboutUserId ? `<@${m.aboutUserId}>` : '（全体）';
-                return `\`#${m.id}\` ${about} ${truncate(m.content, 150)}（${dateTag(m.updatedAt)}）`;
-              })
-              .join('\n')
-          : '記憶はありません。',
-      )
-      .setFooter({ text: `${page} / ${pages} ページ ・ 全${total}件` });
-    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 
   /** Adds a memory shared by the whole guild. */
