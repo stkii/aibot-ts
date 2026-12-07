@@ -18,7 +18,7 @@ import type { SlashCommand } from '../types';
 const MODAL_ID = 'talk:question';
 const QUESTION_INPUT_ID = 'question';
 const MAX_QUESTION_LENGTH = 1500;
-const MAX_THREAD_NAME_LENGTH = 100;
+const MAX_THREAD_NAME_LENGTH = 30;
 
 /**
  * Builds a thread name from the question's first line.
@@ -34,7 +34,7 @@ function toThreadName(question: string): string {
 
 export const talkCommandData = new SlashCommandBuilder()
   .setName('talk')
-  .setDescription('質問を送ってスレッドで会話を始めます')
+  .setDescription('テキストを送ってスレッドで会話を始めます')
   .setContexts(InteractionContextType.Guild);
 
 /**
@@ -56,10 +56,10 @@ export function createTalkCommand(talk: TalkService): SlashCommand {
 
       const modal = new ModalBuilder()
         .setCustomId(MODAL_ID)
-        .setTitle('質問する')
+        .setTitle('会話する')
         .addLabelComponents(
           new LabelBuilder()
-            .setLabel('質問文')
+            .setLabel('何を話しますか？')
             .setTextInputComponent(
               new TextInputBuilder()
                 .setCustomId(QUESTION_INPUT_ID)
@@ -94,12 +94,13 @@ export function createTalkCommand(talk: TalkService): SlashCommand {
         autoArchiveDuration: ThreadAutoArchiveDuration.OneDay,
         reason: `/talk by ${interaction.user.id}`,
       });
-      await interaction.editReply(`スレッドを作成しました: ${thread.url}`);
 
       // Mentioning the author adds them to the thread
       for (const chunk of splitMessage(`${interaction.user} さんの質問:\n>>> ${question}`)) {
         await thread.send({ content: chunk, allowedMentions: { users: [interaction.user.id] } });
       }
+      // Removed only now, so that a failure above can still be reported through this reply
+      await interaction.deleteReply();
 
       try {
         const answer = await withTyping(thread, () =>
