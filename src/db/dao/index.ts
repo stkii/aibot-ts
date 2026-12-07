@@ -6,6 +6,7 @@ import { type GuildSettingsDao, SqliteGuildSettingsDao } from './guildSettingsDa
 import { type MemoryDao, SqliteMemoryDao } from './memoryDao';
 import { SqliteTalkMessageDao, type TalkMessageDao } from './talkMessageDao';
 import { SqliteTalkThreadDao, type TalkThreadDao } from './talkThreadDao';
+import { transaction } from './transaction';
 import { SqliteUsageDao, type UsageDao } from './usageDao';
 
 export type { ChannelSetting, ChannelSettingDao } from './channelSettingDao';
@@ -31,7 +32,11 @@ export type {
   UserUsage,
 } from './usageDao';
 
+/** Runs work across several DAOs atomically. */
+export type Transaction = <T>(fn: () => T) => T;
+
 export interface Daos {
+  transaction: Transaction;
   chatMessages: ChatMessageDao;
   memories: MemoryDao;
   talkThreads: TalkThreadDao;
@@ -48,6 +53,7 @@ export interface Daos {
  */
 export function createDaos(db: DatabaseSync): Daos {
   return {
+    transaction: (fn) => transaction(db, fn),
     chatMessages: new SqliteChatMessageDao(db),
     memories: new SqliteMemoryDao(db),
     talkThreads: new SqliteTalkThreadDao(db),

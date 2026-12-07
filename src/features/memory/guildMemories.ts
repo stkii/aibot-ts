@@ -1,5 +1,11 @@
-import type { Memory, MemoryDao, MemoryGuildPage } from '../../db/dao';
+import type { Memory, MemoryGuildPage } from '../../db/dao';
 import type { MemoryStore } from './memoryStore';
+import {
+  countUserData,
+  eraseUserData,
+  type UserDataCount,
+  type UserErasureDeps,
+} from './userErasure';
 
 /**
  * Lets server administrators see and delete every memory in the guild,
@@ -21,20 +27,20 @@ export interface GuildMemories {
   ): Promise<{ id: number; updated: boolean }>;
   /** @returns Whether the memory was deleted */
   forget(guildId: string, id: number): boolean;
-  /** @returns How many memories about the user were deleted */
-  forgetAllAbout(guildId: string, userId: string): number;
+  /** @returns What `forgetAllAbout` would delete */
+  countAllAbout(guildId: string, userId: string): UserDataCount;
+  /** @returns How many memories about the user and messages from them were deleted */
+  forgetAllAbout(guildId: string, userId: string): UserDataCount;
 }
 
-export function createGuildMemories(deps: {
-  memories: MemoryDao;
-  store: MemoryStore;
-}): GuildMemories {
+export function createGuildMemories(deps: UserErasureDeps & { store: MemoryStore }): GuildMemories {
   return {
     count: (guildId, aboutUserId) => deps.memories.countInGuild(guildId, aboutUserId),
     list: (guildId, page) => deps.memories.pageInGuild(guildId, page),
     addShared: (guildId, content, addedBy) =>
       deps.store.remember({ guildId, aboutUserId: null, content, savedBy: addedBy }),
     forget: (guildId, id) => deps.memories.deleteInGuild(guildId, id),
-    forgetAllAbout: (guildId, userId) => deps.memories.deleteAllAbout(guildId, userId),
+    countAllAbout: (guildId, userId) => countUserData(deps, guildId, userId),
+    forgetAllAbout: (guildId, userId) => eraseUserData(deps, guildId, userId),
   };
 }

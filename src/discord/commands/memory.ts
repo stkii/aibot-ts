@@ -32,7 +32,7 @@ const memoryForgetData = new SlashCommandBuilder()
 
 const memoryForgetAllData = new SlashCommandBuilder()
   .setName('memory-forget-all')
-  .setDescription('あなたについての記憶をすべて削除します')
+  .setDescription('あなたについての記憶と発言履歴をすべて削除します')
   .setContexts(InteractionContextType.Guild);
 
 export const memoryCommandData = [memoryListData, memoryForgetData, memoryForgetAllData];
@@ -79,12 +79,12 @@ export function createMemoryCommands(memories: UserMemories): SlashCommand[] {
     });
   }
 
-  /** Deletes every memory about the invoking user after confirmation. */
+  /** Deletes every memory about the invoking user and their message history after confirmation. */
   async function forgetAll(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-    const total = memories.count(interaction.guildId, interaction.user.id);
-    if (total === 0) {
+    const total = memories.countAll(interaction.guildId, interaction.user.id);
+    if (total.memories === 0 && total.messages === 0) {
       await interaction.reply({
-        content: '削除する記憶はありません。',
+        content: '削除する記憶や発言履歴はありません。',
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -92,12 +92,15 @@ export function createMemoryCommands(memories: UserMemories): SlashCommand[] {
 
     const button = await confirm(
       interaction,
-      `あなたについての記憶 ${total} 件をすべて削除します。元に戻せませんがよろしいですか？`,
+      `あなたについての記憶 ${total.memories} 件と発言履歴 ${total.messages} 件をすべて削除します（\`/talk\` のスレッドでの発言は残ります）。元に戻せませんがよろしいですか？`,
     );
     if (!button) return;
 
     const deleted = memories.forgetAll(interaction.guildId, interaction.user.id);
-    await button.update({ content: `${deleted} 件の記憶を削除しました。`, components: [] });
+    await button.update({
+      content: `記憶 ${deleted.memories} 件と発言履歴 ${deleted.messages} 件を削除しました。`,
+      components: [],
+    });
   }
 
   /** Suggests the invoking user's memories matching what they typed. */

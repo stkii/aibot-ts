@@ -62,8 +62,13 @@ const talk = createTalkService({
   model: config.chatModel,
 });
 
-const userMemories = createUserMemories({ memories: daos.memories });
-const guildMemories = createGuildMemories({ memories: daos.memories, store: memories });
+const erasure = {
+  memories: daos.memories,
+  chatMessages: daos.chatMessages,
+  transaction: daos.transaction,
+};
+const userMemories = createUserMemories(erasure);
+const guildMemories = createGuildMemories({ ...erasure, store: memories });
 
 const client = await getClient();
 for (const command of createCommands({

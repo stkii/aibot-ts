@@ -40,7 +40,7 @@ const deleteData = adminCommand(
 
 const purgeData = adminCommand(
   'settings-memory-purge',
-  'ユーザーについての記憶をすべて削除します',
+  'ユーザーについての記憶と発言履歴をすべて削除します',
 ).addUserOption((opt) => opt.setName('user').setDescription('ユーザー').setRequired(true));
 
 export const settingsMemoryCommandData = [listData, addData, deleteData, purgeData];
@@ -116,13 +116,13 @@ export function createSettingsMemoryCommands(memories: GuildMemories): SlashComm
     });
   }
 
-  /** Deletes every memory about a user after confirmation. */
+  /** Deletes every memory about a user and their message history after confirmation. */
   async function purge(interaction: GuildCommandInteraction): Promise<void> {
     const user = interaction.options.getUser('user', true);
-    const total = memories.count(interaction.guildId, user.id);
-    if (total === 0) {
+    const total = memories.countAllAbout(interaction.guildId, user.id);
+    if (total.memories === 0 && total.messages === 0) {
       await interaction.reply({
-        content: `${user} についての記憶はありません。`,
+        content: `${user} についての記憶や発言履歴はありません。`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -130,12 +130,15 @@ export function createSettingsMemoryCommands(memories: GuildMemories): SlashComm
 
     const button = await confirm(
       interaction,
-      `${user} についての記憶 ${total} 件をすべて削除します。元に戻せませんがよろしいですか？`,
+      `${user} についての記憶 ${total.memories} 件と発言履歴 ${total.messages} 件をすべて削除します（\`/talk\` のスレッドでの発言は残ります）。元に戻せませんがよろしいですか？`,
     );
     if (!button) return;
 
     const deleted = memories.forgetAllAbout(interaction.guildId, user.id);
-    await button.update({ content: `${deleted} 件の記憶を削除しました。`, components: [] });
+    await button.update({
+      content: `記憶 ${deleted.memories} 件と発言履歴 ${deleted.messages} 件を削除しました。`,
+      components: [],
+    });
   }
 
   /** Suggests memories in the guild matching what was typed. */
