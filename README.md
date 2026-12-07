@@ -94,10 +94,10 @@ BOT の中には、数学・法律・自然科学・歴史・プログラミン�
 
 ### 2. インストールと設定
 
-```sh
+```bash
 git clone https://github.com/stkii/aibot-ts.git
 pnpm install
-cp .env.example .env
+cp .env.sample .env
 ```
 
 `.env` を開いて、次の 3 つを設定してください。
@@ -112,7 +112,7 @@ cp .env.example .env
 
 ### 3. スラッシュコマンドの登録
 
-```sh
+```bash
 pnpm deploy-commands
 ```
 
@@ -123,3 +123,16 @@ pnpm deploy-commands
 ```sh
 pnpm start
 ```
+
+## Docker
+
+Docker での動作方法です。`.env` を設定したら、次を実行してください。
+
+```sh
+mkdir -p data logs
+docker compose build
+docker compose run --rm bot node --import tsx scripts/deploy-commands.ts  # コマンドの登録
+docker compose up -d                                                      # 起動
+```
+
+停止は `docker compose down` です。コードを更新したときは、`build` からやり直してください。DB とログは `./data` と `./logs` に残ります。
