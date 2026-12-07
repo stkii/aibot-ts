@@ -12,6 +12,8 @@ export interface ChannelSettingDao {
   set(guildId: string, channelId: string, enabled: boolean): void;
   /** @returns Whether the channel had a setting */
   delete(guildId: string, channelId: string): boolean;
+  /** @returns How many channel settings were deleted */
+  deleteAll(guildId: string): number;
   list(guildId: string): ChannelSetting[];
 }
 
@@ -24,6 +26,7 @@ export class SqliteChannelSettingDao implements ChannelSettingDao {
   readonly #select: StatementSync;
   readonly #upsert: StatementSync;
   readonly #delete: StatementSync;
+  readonly #deleteAll: StatementSync;
   readonly #selectAll: StatementSync;
 
   constructor(db: DatabaseSync) {
@@ -35,6 +38,7 @@ export class SqliteChannelSettingDao implements ChannelSettingDao {
        ON CONFLICT (guild_id, channel_id) DO UPDATE SET enabled = excluded.enabled`,
     );
     this.#delete = db.prepare('DELETE FROM channel_settings WHERE guild_id = ? AND channel_id = ?');
+    this.#deleteAll = db.prepare('DELETE FROM channel_settings WHERE guild_id = ?');
     this.#selectAll = db.prepare(
       'SELECT channel_id, enabled FROM channel_settings WHERE guild_id = ? ORDER BY channel_id',
     );
@@ -51,6 +55,10 @@ export class SqliteChannelSettingDao implements ChannelSettingDao {
 
   delete(guildId: string, channelId: string): boolean {
     return this.#delete.run(guildId, channelId).changes > 0;
+  }
+
+  deleteAll(guildId: string): number {
+    return Number(this.#deleteAll.run(guildId).changes);
   }
 
   list(guildId: string): ChannelSetting[] {

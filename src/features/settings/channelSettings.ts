@@ -1,4 +1,9 @@
-import type { ChannelSetting, ChannelSettingDao, GuildSettingsDao } from '../../db/dao';
+import type {
+  ChannelSetting,
+  ChannelSettingDao,
+  GuildSettingsDao,
+  Transaction,
+} from '../../db/dao';
 
 /* Channels without a setting respond to mentions unless a server changes this. */
 const DEFAULT_ENABLED = true;
@@ -16,14 +21,18 @@ export interface ChannelAccess {
 export interface ChannelSettings extends ChannelAccess {
   /** Enables or disables the bot in one channel, overriding the default. */
   set(guildId: string, channelId: string, enabled: boolean): void;
-  /**
-   * Removes a channel's own setting so it follows the default again.
-   * @returns Whether the channel had a setting
-   */
-  unset(guildId: string, channelId: string): boolean;
+  /** @returns The channel's own setting, or null when it has none */
+  getOverride(guildId: string, channelId: string): boolean | null;
+  /** Removes a channel's own setting so it follows its parent or the default again. */
+  unset(guildId: string, channelId: string): void;
   /** @returns Whether channels without their own setting respond */
   getDefault(guildId: string): boolean;
-  setDefault(guildId: string, enabled: boolean): void;
+  /**
+   * Enables or disables the bot in every channel by changing the default and
+   * removing every channel's own setting.
+   * @returns How many channel settings were removed
+   */
+  setAll(guildId: string, enabled: boolean): number;
   /** @returns Channels that have their own setting */
   listOverrides(guildId: string): ChannelSetting[];
 }
@@ -31,6 +40,7 @@ export interface ChannelSettings extends ChannelAccess {
 export function createChannelSettings(deps: {
   guildSettings: GuildSettingsDao;
   channelSettings: ChannelSettingDao;
+  transaction: Transaction;
 }): ChannelSettings {
   const getDefault = (guildId: string) =>
     deps.guildSettings.getChannelsDefault(guildId) ?? DEFAULT_ENABLED;
@@ -44,9 +54,16 @@ export function createChannelSettings(deps: {
       );
     },
     set: (guildId, channelId, enabled) => deps.channelSettings.set(guildId, channelId, enabled),
-    unset: (guildId, channelId) => deps.channelSettings.delete(guildId, channelId),
+    getOverride: (guildId, channelId) => deps.channelSettings.get(guildId, channelId),
+    unset(guildId, channelId) {
+      deps.channelSettings.delete(guildId, channelId);
+    },
     getDefault,
-    setDefault: (guildId, enabled) => deps.guildSettings.setChannelsDefault(guildId, enabled),
+    setAll: (guildId, enabled) =>
+      deps.transaction(() => {
+        deps.guildSettings.setChannelsDefault(guildId, enabled);
+        return deps.channelSettings.deleteAll(guildId);
+      }),
     listOverrides: (guildId) => deps.channelSettings.list(guildId),
   };
 }

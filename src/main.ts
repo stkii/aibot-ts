@@ -42,6 +42,7 @@ const persona = createPersonaSettings({ guildSettings: daos.guildSettings });
 const channels = createChannelSettings({
   guildSettings: daos.guildSettings,
   channelSettings: daos.channelSettings,
+  transaction: daos.transaction,
 });
 
 const chat = createChatService({

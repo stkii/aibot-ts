@@ -17,7 +17,7 @@ import { logger } from '../logger';
 
 export const EMBED_COLOR = 0x5865f2;
 
-const CONFIRM_TIMEOUT_MS = 60_000;
+const BUTTON_CHOICE_TIMEOUT_MS = 60_000;
 /* How long the page buttons keep working. */
 const PAGE_BUTTON_TIMEOUT_MS = 5 * 60_000;
 const PREVIOUS_PAGE_ID = 'page:previous';
@@ -49,7 +49,43 @@ function isCollectorEnded(error: unknown): boolean {
 }
 
 /**
- * Asks the user to confirm with buttons in an ephemeral reply.
+ * Shows buttons in an ephemeral reply and waits for the user to press one.
+ * @param interaction - Command interaction that has not been replied to yet
+ * @param message - What is being asked
+ * @param buttons - Choices, told apart by their custom IDs
+ * @returns The button press to update, or null when timed out
+ */
+export async function askWithButtons(
+  interaction: ChatInputCommandInteraction,
+  message: string,
+  buttons: ButtonBuilder[],
+): Promise<ButtonInteraction | null> {
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+  const response = await interaction.reply({
+    content: message,
+    components: [row],
+    flags: MessageFlags.Ephemeral,
+    withResponse: true,
+  });
+  const reply = response.resource?.message;
+  if (!reply) throw new Error('The message with buttons was not returned');
+
+  try {
+    return await reply.awaitMessageComponent({
+      componentType: ComponentType.Button,
+      filter: (i) => i.user.id === interaction.user.id,
+      time: BUTTON_CHOICE_TIMEOUT_MS,
+    });
+  } catch (error) {
+    // Only "nobody pressed a button in time" is a cancellation; anything else is a real failure
+    if (!isCollectorEnded(error)) throw error;
+    await interaction.editReply({ content: '時間切れのためキャンセルしました。', components: [] });
+    return null;
+  }
+}
+
+/**
+ * Asks the user to confirm a deletion with buttons in an ephemeral reply.
  * @param interaction - Command interaction that has not been replied to yet
  * @param message - What is being confirmed
  * @returns The button press to update when confirmed, or null when cancelled or timed out
@@ -58,35 +94,14 @@ export async function confirm(
   interaction: ChatInputCommandInteraction,
   message: string,
 ): Promise<ButtonInteraction | null> {
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+  const button = await askWithButtons(interaction, message, [
     new ButtonBuilder().setCustomId('confirm').setLabel('削除する').setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('cancel')
       .setLabel('キャンセル')
       .setStyle(ButtonStyle.Secondary),
-  );
-  const response = await interaction.reply({
-    content: message,
-    components: [row],
-    flags: MessageFlags.Ephemeral,
-    withResponse: true,
-  });
-  const reply = response.resource?.message;
-  if (!reply) throw new Error('The confirmation message was not returned');
-
-  let button: ButtonInteraction;
-  try {
-    button = await reply.awaitMessageComponent({
-      componentType: ComponentType.Button,
-      filter: (i) => i.user.id === interaction.user.id,
-      time: CONFIRM_TIMEOUT_MS,
-    });
-  } catch (error) {
-    // Only "nobody pressed a button in time" is a cancellation; anything else is a real failure
-    if (!isCollectorEnded(error)) throw error;
-    await interaction.editReply({ content: '時間切れのためキャンセルしました。', components: [] });
-    return null;
-  }
+  ]);
+  if (!button) return null;
 
   if (button.customId !== 'confirm') {
     await button.update({ content: 'キャンセルしました。', components: [] });
