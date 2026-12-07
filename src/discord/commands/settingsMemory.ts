@@ -11,6 +11,7 @@ import { confirm, dateTag, EMBED_COLOR, truncate } from '../ui';
 import { adminCommand } from './adminCommand';
 
 const PAGE_SIZE = 15;
+const MAX_MEMORY_LENGTH = 500;
 /* Discord accepts at most 25 autocomplete choices of up to 100 characters each. */
 const MAX_CHOICES = 25;
 const MAX_CHOICE_LENGTH = 100;
@@ -18,6 +19,17 @@ const MAX_CHOICE_LENGTH = 100;
 const listData = adminCommand('settings-memory-list', 'サーバーの記憶を一覧表示します')
   .addUserOption((opt) => opt.setName('user').setDescription('このユーザーについての記憶だけ表示'))
   .addIntegerOption((opt) => opt.setName('page').setDescription('ページ番号').setMinValue(1));
+
+const addData = adminCommand(
+  'settings-memory-add',
+  'サーバー共通の記憶を追加します',
+).addStringOption((opt) =>
+  opt
+    .setName('content')
+    .setDescription('全員への返事に使われる内容')
+    .setRequired(true)
+    .setMaxLength(MAX_MEMORY_LENGTH),
+);
 
 const deleteData = adminCommand(
   'settings-memory-delete',
@@ -31,13 +43,13 @@ const purgeData = adminCommand(
   'ユーザーについての記憶をすべて削除します',
 ).addUserOption((opt) => opt.setName('user').setDescription('ユーザー').setRequired(true));
 
-export const settingsMemoryCommandData = [listData, deleteData, purgeData];
+export const settingsMemoryCommandData = [listData, addData, deleteData, purgeData];
 
 type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
 
 /**
  * Creates the commands that let server administrators manage every memory in the server,
- * including the shared ones and those about any user.
+ * including the shared ones and those about any user, and add shared ones.
  * @param memories - Every memory in each guild
  */
 export function createSettingsMemoryCommands(memories: GuildMemories): SlashCommand[] {
@@ -68,6 +80,30 @@ export function createSettingsMemoryCommands(memories: GuildMemories): SlashComm
       )
       .setFooter({ text: `${page} / ${pages} ページ ・ 全${total}件` });
     await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+  }
+
+  /** Adds a memory shared by the whole guild. */
+  async function add(interaction: GuildCommandInteraction): Promise<void> {
+    const content = interaction.options.getString('content', true).trim();
+    if (!content) {
+      await interaction.reply({
+        content: '内容を入力してください。',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    // Computing the embedding can take longer than Discord waits for a reply
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const { id, updated } = await memories.addShared(
+      interaction.guildId,
+      content,
+      interaction.user.id,
+    );
+    await interaction.editReply(
+      updated
+        ? `よく似た共通の記憶 #${id} があったため、今回の内容で上書きしました。`
+        : `共通の記憶 #${id} を追加しました。`,
+    );
   }
 
   /** Deletes any one memory in the guild. */
@@ -123,6 +159,12 @@ export function createSettingsMemoryCommands(memories: GuildMemories): SlashComm
       data: listData,
       async execute(interaction) {
         if (interaction.inCachedGuild()) await list(interaction);
+      },
+    },
+    {
+      data: addData,
+      async execute(interaction) {
+        if (interaction.inCachedGuild()) await add(interaction);
       },
     },
     {

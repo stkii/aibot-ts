@@ -63,7 +63,7 @@ const talk = createTalkService({
 });
 
 const userMemories = createUserMemories({ memories: daos.memories });
-const guildMemories = createGuildMemories({ memories: daos.memories });
+const guildMemories = createGuildMemories({ memories: daos.memories, store: memories });
 
 const client = await getClient();
 for (const command of createCommands({

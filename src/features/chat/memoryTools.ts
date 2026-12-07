@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { logger } from '../../logger';
 import type { MemoryStore } from '../memory/memoryStore';
-import { decideMemorySubject } from '../memory/memorySubject';
+import { mentionsOtherUser } from '../memory/memorySubject';
 import type { ChatContext } from './chatContext';
 import { formatMemories } from './chatPrompts';
 
@@ -16,8 +16,9 @@ function requireContext(runContext: RunContext<ChatContext> | undefined): ChatCo
 }
 
 /**
- * Builds the tools the chat agents use to save, search and delete long-term memories.
- * Each user can only reach the memories about them and the shared ones.
+ * Builds the tools the chat agents use to save and search long-term memories.
+ * A conversation can only save memories about the speaker, can only read those and the
+ * shared ones, and cannot delete anything: deletion is left to slash commands.
  * @param memories - Long-term memory store
  */
 export function createMemoryTools(memories: MemoryStore): Tool<ChatContext>[] {
@@ -31,29 +32,22 @@ export function createMemoryTools(memories: MemoryStore): Tool<ChatContext>[] {
         .describe(
           'A single self-contained fact about the user you are talking to, referring to them only as <@userId>, e.g. "<@123> は猫を飼っている". Never include other users.',
         ),
-      about_user_id: z
-        .string()
-        .nullable()
-        .describe(
-          'Discord ID of the user you are talking to. Use null only for facts about no one in particular (e.g. server rules).',
-        ),
     }),
-    async execute({ content, about_user_id }, runContext?: RunContext<ChatContext>) {
+    async execute({ content }, runContext?: RunContext<ChatContext>) {
       const ctx = requireContext(runContext);
-      const decision = decideMemorySubject(ctx.userId, about_user_id, content);
-      if (!decision.allowed) {
+      if (mentionsOtherUser(ctx.userId, content)) {
         logger.warn('memory.cross_user_blocked', {
           requestId: ctx.requestId,
           guildId: ctx.guildId,
           userId: ctx.userId,
-          aboutUserId: about_user_id,
         });
         return `Not saved: memories may only be about the user you are talking to (${ctx.userId}). Do not save facts about other users.`;
       }
 
+      // The subject is fixed here so the model can't write to the shared memories
       const { id, updated } = await memories.remember({
         guildId: ctx.guildId,
-        aboutUserId: decision.aboutUserId,
+        aboutUserId: ctx.userId,
         content,
         savedBy: ctx.userId,
       });
@@ -75,20 +69,5 @@ export function createMemoryTools(memories: MemoryStore): Tool<ChatContext>[] {
     },
   });
 
-  const forgetMemory = tool({
-    name: 'forget_memory',
-    description:
-      "Delete a memory by its ID (the number after #). Only the current user's own and shared memories can be deleted.",
-    parameters: z.object({
-      id: z.number().int(),
-    }),
-    async execute({ id }, runContext?: RunContext<ChatContext>) {
-      const ctx = requireContext(runContext);
-      return memories.forget(ctx.guildId, ctx.userId, id)
-        ? `Deleted memory #${id}`
-        : `Memory #${id} not found`;
-    },
-  });
-
-  return [saveMemory, searchMemory, forgetMemory];
+  return [saveMemory, searchMemory];
 }

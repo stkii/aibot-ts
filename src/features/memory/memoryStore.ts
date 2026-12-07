@@ -12,12 +12,12 @@ export interface MemoryToSave {
   /** User the memory is about, or null for a shared memory. */
   aboutUserId: string | null;
   content: string;
-  /** User whose conversation led to saving it; the tokens used are counted for them. */
+  /** User whose conversation or command saved it; the tokens used are counted for them. */
   savedBy: string;
 }
 
 /**
- * Long-term memory the chat agent reads and writes, with semantic recall.
+ * Long-term memory with semantic recall. It can't delete memories.
  * A user sees the memories about them and the shared ones.
  */
 export interface MemoryStore {
@@ -32,8 +32,6 @@ export interface MemoryStore {
    * @returns The memory's ID and whether an existing one was overwritten
    */
   remember(memory: MemoryToSave): Promise<{ id: number; updated: boolean }>;
-  /** @returns Whether a memory visible to the user was deleted */
-  forget(guildId: string, userId: string, id: number): boolean;
 }
 
 /* Memories below this similarity are treated as unrelated. */
@@ -119,7 +117,5 @@ export function createMemoryStore(deps: {
       }
       return { id: deps.memories.insert({ guildId, aboutUserId, ...memory }), updated: false };
     },
-
-    forget: (guildId, userId, id) => deps.memories.deleteVisibleTo(guildId, userId, id),
   };
 }

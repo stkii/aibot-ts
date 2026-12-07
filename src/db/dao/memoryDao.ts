@@ -77,8 +77,6 @@ export interface MemoryDao {
   update(id: number, memory: MemoryUpdate): void;
   /** Stores an embedding computed later, e.g. after the embedding model changed. */
   updateEmbedding(id: number, embedding: MemoryEmbedding): void;
-  /** @returns Whether a memory visible to the user was deleted */
-  deleteVisibleTo(guildId: string, userId: string, id: number): boolean;
   /** @returns Whether a memory about the user was deleted */
   deleteAbout(guildId: string, userId: string, id: number): boolean;
   /** @returns How many memories about the user were deleted */
@@ -142,7 +140,6 @@ export class SqliteMemoryDao implements MemoryDao {
   readonly #insert: StatementSync;
   readonly #update: StatementSync;
   readonly #updateEmbedding: StatementSync;
-  readonly #deleteVisibleTo: StatementSync;
   readonly #deleteAbout: StatementSync;
   readonly #deleteAllAbout: StatementSync;
   readonly #countInGuild: StatementSync;
@@ -173,7 +170,6 @@ export class SqliteMemoryDao implements MemoryDao {
     this.#updateEmbedding = db.prepare(
       'UPDATE memories SET embedding = ?, embedding_model = ? WHERE id = ?',
     );
-    this.#deleteVisibleTo = db.prepare(`DELETE FROM memories WHERE ${VISIBLE_TO} AND id = ?`);
     this.#deleteAbout = db.prepare(`DELETE FROM memories WHERE ${ABOUT} AND id = ?`);
     this.#deleteAllAbout = db.prepare(`DELETE FROM memories WHERE ${ABOUT}`);
     this.#countInGuild = db.prepare(`SELECT COUNT(*) AS count FROM memories WHERE ${IN_GUILD}`);
@@ -272,10 +268,6 @@ export class SqliteMemoryDao implements MemoryDao {
 
   updateEmbedding(id: number, { embedding, embeddingModel }: MemoryEmbedding): void {
     this.#updateEmbedding.run(toBlob(embedding), embeddingModel, id);
-  }
-
-  deleteVisibleTo(guildId: string, userId: string, id: number): boolean {
-    return this.#deleteVisibleTo.run(guildId, userId, id).changes > 0;
   }
 
   deleteAbout(guildId: string, userId: string, id: number): boolean {
