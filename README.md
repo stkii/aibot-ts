@@ -2,7 +2,7 @@
 
 <a href="https://www.typescriptlang.org" target="_blank"><img src="https://img.shields.io/badge/TypeScript-3178C6.svg?logo=typescript&logoColor=white&style=flat" alt="TypeScript-Badge"></a>
 
-会話をすることができる Discord BOT です。メンションすると返事をしてくれるほか、`/talk` コマンドで質問用のスレッドを立てて、じっくりやり取りすることもできます。ユーザーごとに長期記憶を持っていて、以前に聞いた好みや予定を覚えておき、あとの会話にいかすことができます。
+会話をすることができる Discord BOT です。メンションすると返事をしてくれるほか、`/talk` コマンドで質問用のスレッドを立ててやり取りすることもできます。
 
 ## Features
 
